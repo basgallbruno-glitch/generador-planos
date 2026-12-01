@@ -93,7 +93,7 @@ function tabla(ox, oy, colW, filas, P, headers, opt) {
 function visSeccion(s, prop) {
   // prop: escala proporcional suave (da idea del tamaño real sin que lo chico desaparezca).
   // sino: comprime los tramos chicos y topa los largos (codo compacto, cotas sueltas).
-  return prop ? (12 + Math.pow(s, 0.85) * 0.9) : (22 + Math.min(s, 230) * 0.92);
+  return prop ? Math.max(12, s) : (22 + Math.min(s, 230) * 0.92);   // prop: proporción real (lo chico queda chico); con piso mínimo
 }
 function seccion(segs, turns, h0, cx, cy, box, P, opts) {
   opts = opts || {};
@@ -131,6 +131,7 @@ function seccion(segs, turns, h0, cx, cy, box, P, opts) {
   // otra cota se la corre hacia el extremo libre del tramo; si aún así toca, se la empuja afuera.
   var fsNum = opts.fs != null ? opts.fs : (opts.prop ? 30 : F.num);   // cotas más grandes en el conjunto de la bandeja / cajón
   var hitR = opts.hitR != null ? opts.hitR : (opts.prop ? 48 : 42);
+  var baseI = 0; for (var q = 1; q < segs.length; q++) if (segs[q] > segs[baseI]) baseI = q;   // tramo más largo = base (su cota cae sobre el cruce)
   var placed = [];
   function choca(tx, ty) {
     for (var j = 0; j < placed.length; j++) { if (Math.hypot(tx - placed[j].x, ty - placed[j].y) < hitR) return true; }
@@ -152,8 +153,12 @@ function seccion(segs, turns, h0, cx, cy, box, P, opts) {
     if (choca(tx, ty)) { slide = sgn * dl * 0.35; tx = mx + nx * off + ux * slide; ty = my + ny * off + uy * slide; }  // 2) corre al extremo libre
     var safe = 0;
     while (choca(tx, ty) && safe < 4) { off += 20; tx = mx + nx * off + ux * slide; ty = my + ny * off + uy * slide; safe++; }  // 3) empuja afuera
+    // en el conjunto, la cota de la base cae sobre el cruce: la corro a lo largo del tramo para despejarla
+    if (opts.prop && i === baseI) { tx += ux * dl * 0.32; ty += uy * dl * 0.32; }
     placed.push({ x: tx, y: ty });
-    g += txt(tx, ty + (opts.prop ? 11 : 8), String(segs[i]), fsNum, 'middle', P, false, '600');
+    var lbl = txt(tx, ty + (opts.prop ? 11 : 8), String(segs[i]), fsNum, 'middle', P, false, '600');
+    if (opts.txtRot) lbl = '<g transform="rotate(' + opts.txtRot + ' ' + tx.toFixed(1) + ' ' + (ty + (opts.prop ? 11 : 8)).toFixed(1) + ')">' + lbl + '</g>';   // cotas siempre derechas (sección girada)
+    g += lbl;
   }
   return g;
 }
@@ -627,7 +632,7 @@ function generarBandeja(params, P, logo) {
     var kShared = Math.min(fitK(r.secLargo.segs, oB.turns, oB.h0, box, oB.angs), fitK(r.secAncho.segs, oA.turns, oA.h0, { w: box.h, h: box.w }, oA.angs));
     g += seccion(r.secLargo.segs, oB.turns, oB.h0, cx, cy, box, P, { prop: true, k: kShared, angs: oB.angs });         // largo (vertical)
     g += '<g transform="rotate(-90 ' + cx + ' ' + cy + ')">' +
-      seccion(r.secAncho.segs, oA.turns, oA.h0, cx, cy, { w: box.h, h: box.w }, P, { prop: true, k: kShared, angs: oA.angs }) + '</g>';   // ancho girado 90° (horizontal)
+      seccion(r.secAncho.segs, oA.turns, oA.h0, cx, cy, { w: box.h, h: box.w }, P, { prop: true, k: kShared, angs: oA.angs, txtRot: 90 }) + '</g>';   // ancho girado 90° (horizontal); txtRot compensa la rotación en las cotas
     g += tsans(M, chapaLineY, 'Chapa plana a cortar: ' + r.secAncho.dev + ' × ' + r.secLargo.dev + ' mm (ancho × largo, con muescas en las esquinas).', F.h2, 'start', P, 600, P.text);
   } else {
     g += tsans(M + 10, boxTop + 40, 'Cargá al menos 2 tramos en cada sección.', F.h2, 'start', P, 600, P.muted || P.text);
