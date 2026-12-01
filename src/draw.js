@@ -153,8 +153,8 @@ function seccion(segs, turns, h0, cx, cy, box, P, opts) {
     if (choca(tx, ty)) { slide = sgn * dl * 0.35; tx = mx + nx * off + ux * slide; ty = my + ny * off + uy * slide; }  // 2) corre al extremo libre
     var safe = 0;
     while (choca(tx, ty) && safe < 4) { off += 20; tx = mx + nx * off + ux * slide; ty = my + ny * off + uy * slide; safe++; }  // 3) empuja afuera
-    // en el conjunto la cota de la base cae sobre el cruce; la dibuja generarBandeja a mano
-    if (opts.skipBase && i === baseI) continue;
+    // en el conjunto la cota de la base cae sobre el cruce; devuelvo su midpoint real y la dibuja generarBandeja a mano
+    if (opts.skipBase && i === baseI) { if (opts.baseOut) { opts.baseOut.x = mx; opts.baseOut.y = my; } continue; }
     placed.push({ x: tx, y: ty });
     var lbl = txt(tx, ty + (opts.prop ? 11 : 8), String(segs[i]), fsNum, 'middle', P, false, '600');
     if (opts.txtRot) lbl = '<g transform="rotate(' + opts.txtRot + ' ' + tx.toFixed(1) + ' ' + (ty + (opts.prop ? 11 : 8)).toFixed(1) + ')">' + lbl + '</g>';   // cotas siempre derechas (sección girada)
@@ -630,13 +630,16 @@ function generarBandeja(params, P, logo) {
       return Math.min((bx.w - 156) / w, (bx.h - 156) / hh);
     }
     var kShared = Math.min(fitK(r.secLargo.segs, oB.turns, oB.h0, box, oB.angs), fitK(r.secAncho.segs, oA.turns, oA.h0, { w: box.h, h: box.w }, oA.angs));
-    g += seccion(r.secLargo.segs, oB.turns, oB.h0, cx, cy, box, P, { prop: true, k: kShared, angs: oB.angs, skipBase: true });         // largo (vertical)
+    var boL = {}, boA = {};
+    g += seccion(r.secLargo.segs, oB.turns, oB.h0, cx, cy, box, P, { prop: true, k: kShared, angs: oB.angs, skipBase: true, baseOut: boL });         // largo (vertical)
     g += '<g transform="rotate(-90 ' + cx + ' ' + cy + ')">' +
-      seccion(r.secAncho.segs, oA.turns, oA.h0, cx, cy, { w: box.h, h: box.w }, P, { prop: true, k: kShared, angs: oA.angs, txtRot: 90, skipBase: true }) + '</g>';   // ancho girado 90° (horizontal); txtRot compensa la rotación en las cotas
-    // cotas de base a mano, en cuadrantes opuestos y despejadas del cruce
+      seccion(r.secAncho.segs, oA.turns, oA.h0, cx, cy, { w: box.h, h: box.w }, P, { prop: true, k: kShared, angs: oA.angs, txtRot: 90, skipBase: true, baseOut: boA }) + '</g>';   // ancho girado 90° (horizontal); txtRot compensa la rotación en las cotas
+    // cotas de base a mano, respecto de la posición REAL de cada línea (no de cx/cy, que es el centro del bbox)
     var baseLar = Math.max.apply(null, r.secLargo.segs), baseAnc = Math.max.apply(null, r.secAncho.segs);
-    g += txt(cx + 58, cy + 58, String(baseLar), 30, 'middle', P, false, '600');   // largo (arm vertical): abajo-derecha
-    g += txt(cx - 58, cy - 44, String(baseAnc), 30, 'middle', P, false, '600');   // ancho (arm horizontal): arriba-izquierda
+    var Xl = (boL.x != null ? boL.x : cx);               // x de la línea vertical (largo)
+    var Ya = cy - ((boA.x != null ? boA.x : cx) - cx);   // y de la línea horizontal (ancho), tras el rotate(-90)
+    g += txt(Xl + 58, Ya + 56, String(baseLar), 30, 'middle', P, false, '600');   // largo: al lado de la vertical, abajo del cruce
+    g += txt(Xl - 58, Ya - 42, String(baseAnc), 30, 'middle', P, false, '600');   // ancho: al lado de la horizontal, arriba del cruce
     g += tsans(M, chapaLineY, 'Chapa plana a cortar: ' + r.secAncho.dev + ' × ' + r.secLargo.dev + ' mm (ancho × largo, con muescas en las esquinas).', F.h2, 'start', P, 600, P.text);
   } else {
     g += tsans(M + 10, boxTop + 40, 'Cargá al menos 2 tramos en cada sección.', F.h2, 'start', P, 600, P.muted || P.text);
