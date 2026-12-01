@@ -1172,7 +1172,7 @@ function seccion(segs, turns, h0, cx, cy, box, P, opts) {
     var safe = 0;
     while (choca(tx, ty) && safe < 4) { off += 20; tx = mx + nx * off + ux * slide; ty = my + ny * off + uy * slide; safe++; }  // 3) empuja afuera
     // en el conjunto, la cota de la base cae sobre el cruce: la corro a lo largo del tramo para despejarla
-    if (opts.prop && i === baseI) { tx += ux * dl * 0.32; ty += uy * dl * 0.32; }
+    if (opts.prop && i === baseI) { var sl = Math.min(66, dl * 0.28); tx += ux * sl; ty += uy * sl; }
     placed.push({ x: tx, y: ty });
     var lbl = txt(tx, ty + (opts.prop ? 11 : 8), String(segs[i]), fsNum, 'middle', P, false, '600');
     if (opts.txtRot) lbl = '<g transform="rotate(' + opts.txtRot + ' ' + tx.toFixed(1) + ' ' + (ty + (opts.prop ? 11 : 8)).toFixed(1) + ')">' + lbl + '</g>';   // cotas siempre derechas (sección girada)
