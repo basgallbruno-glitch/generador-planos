@@ -1656,14 +1656,11 @@ function generarBandeja(params, P, logo) {
     var baseLar = Math.max.apply(null, r.secLargo.segs), baseAnc = Math.max.apply(null, r.secAncho.segs);
     var Xl = (boL.x != null ? boL.x : cx);               // x de la línea vertical (largo)
     var Ya = cy - ((boA.x != null ? boA.x : cx) - cx);   // y de la línea horizontal (ancho), tras el rotate(-90)
-    // medias longitudes en pantalla (visSeccion prop ≈ lineal) para ubicar cada cota sobre SU brazo
-    var halfL = baseLar * kShared / 2, halfA = baseAnc * kShared / 2;
-    // LARGO (brazo vertical): centrada a lo largo del brazo, al costado de la línea vertical
-    g += txt(Xl + 46, Ya - halfL * 0.5, String(baseLar), 30, 'middle', P, false, '700');
-    g += tsans(Xl + 46, Ya - halfL * 0.5 + 22, 'LARGO', F.sm, 'middle', P, 700, P.muted || P.text);
-    // ANCHO (brazo horizontal): centrada a lo largo del brazo, arriba de la línea horizontal
-    g += tsans(Xl - halfA * 0.5, Ya - 50, 'ANCHO', F.sm, 'middle', P, 700, P.muted || P.text);
-    g += txt(Xl - halfA * 0.5, Ya - 28, String(baseAnc), 30, 'middle', P, false, '700');
+    // LARGO (línea vertical): cota VERTICAL (misma dirección que la línea), apenas corrida del cruce
+    var lx = Xl + 22, ly = Ya - 70;
+    g += '<g transform="rotate(-90 ' + lx.toFixed(1) + ' ' + ly.toFixed(1) + ')">' + txt(lx, ly + 10, String(baseLar), 30, 'middle', P, false, '700') + '</g>';
+    // ANCHO (línea horizontal): cota HORIZONTAL, apenas corrida del cruce
+    g += txt(Xl - 70, Ya - 20, String(baseAnc), 30, 'middle', P, false, '700');
     g += tsans(M, chapaLineY, 'Chapa plana a cortar: ' + r.secAncho.dev + ' × ' + r.secLargo.dev + ' mm (ancho × largo, con muescas en las esquinas).', F.h2, 'start', P, 600, P.text);
   } else {
     g += tsans(M + 10, boxTop + 40, 'Cargá al menos 2 tramos en cada sección.', F.h2, 'start', P, 600, P.muted || P.text);
