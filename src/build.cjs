@@ -235,7 +235,7 @@ function renderCampos(){
       tramosState[c.id]=(c.value||[]).map(r=>({largo:r[0],giro:r[1]||'izq',angulo:r[2]||90}));
       h+='<div class="field wide" id="fld_'+c.id+'"><label>'+escH(c.label)+'</label>'+hint+
          '<div class="cvwrap"><div class="cvstick"><div class="cvbox" id="cv_'+c.id+'"></div>'+
-         '<div class="cvadd"><button type="button" class="tr-add2" data-id="'+c.id+'" data-g="izq">↰ Doblar izq.</button><button type="button" class="tr-add2" data-id="'+c.id+'" data-g="der">Doblar der. ↱</button></div></div>'+
+         '<div class="cvadd"><button type="button" class="tr-add2" data-id="'+c.id+'" data-g="izq">↰ Doblar izq.</button><button type="button" class="tr-add2" data-id="'+c.id+'" data-g="der">Doblar der. ↱</button><button type="button" class="tr-flip" data-id="'+c.id+'" title="Espeja el dibujo: cambia todos los dobleces izq ↔ der. Las medidas y el desarrollo no cambian.">⇆ Dar vuelta</button></div></div>'+
          '<div class="tramos" id="tramos_'+c.id+'">'+tramosRows(c.id)+'</div></div></div>';
     }
   });
@@ -261,6 +261,10 @@ function renderCampos(){
         const del=e.target.closest('.tr-del'); if(del){ tramosState[c.id].splice(+del.dataset.i,1); cont.innerHTML=tramosRows(c.id); drawCanvas(c.id); dibujar(); return; }
         const db=e.target.closest('.tr-dir button'); if(db){ tramosState[c.id][+db.parentNode.dataset.i].giro=db.dataset.g; cont.innerHTML=tramosRows(c.id); drawCanvas(c.id); dibujar(); } });
       document.querySelectorAll('.tr-add2[data-id="'+c.id+'"]').forEach(b=>b.addEventListener('click',()=>addTramo(b.dataset.g)));
+      // Dar vuelta (espejo): invierte todos los dobleces izq <-> der. Mismas medidas y mismo desarrollo.
+      document.querySelectorAll('.tr-flip[data-id="'+c.id+'"]').forEach(b=>b.addEventListener('click',()=>{
+        tramosState[c.id].forEach((t,i)=>{ if(i>0) t.giro=(t.giro==='der'?'izq':'der'); });
+        cont.innerHTML=tramosRows(c.id); drawCanvas(c.id); dibujar(); }));
       document.getElementById('cv_'+c.id).addEventListener('click',e=>{ const ar=e.target.closest('.cvarrow'); if(ar) addTramo(ar.dataset.dir); });
       drawCanvas(c.id);
     } else {
