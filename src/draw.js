@@ -1228,6 +1228,75 @@ function generarPluvial(params, P, logo) {
   return [pagina(g, P, 'Plano preliminar. Cotas en mm. Marco plegado en chapa 1/8" (<800) o 3/16" (≥800), unión a 45°, largo = ext + 15. Rejilla de planchuelas 1½"×3/16". Imprimir en A4.')];
 }
 
+/* --- Hoja A4: INFORMACIÓN PARA PUERTA PLACA (para la carpintería) ---
+   Croquis fuera de escala: planta (corte horizontal) con los dos perfiles del marco y el ancho
+   entre rebajes, y corte vertical con el perfil superior, alto hasta N.P.T. y altura de cerradura.
+   Todas las cotas se cargan a mano: no hay cálculo. */
+function calcularPuertaPlaca(p) {
+  var cI = Math.max(0, +p.cantIzq || 0), cD = Math.max(0, +p.cantDer || 0);
+  return { W: +p.W, H: +p.H, reb: +p.rebaje, cerr: +p.cerradura, cantIzq: cI, cantDer: cD, total: cI + cD,
+    cantidadTexto: (cI + cD) + ' (' + cD + ' der · ' + cI + ' izq)', tipoTexto: 'Hoja puerta placa', despiece: [] };
+}
+function polyPP(pts, P) {
+  return '<polyline points="' + pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') +
+    '" fill="none" stroke="' + P.line + '" stroke-width="' + SW.thick + '" stroke-linejoin="round" stroke-linecap="round"/>';
+}
+/* Perfil esquemático del marco en planta. (ox,oy) = arista sup. del tope; dir=+1 abre a la derecha.
+   Devuelve el svg y la x de la cara del rebaje (donde apoya el canto de la hoja). */
+var PPK = { ala: 110, tope: 100, esc: 32, reb: 190, tic: 30 };
+function perfilPlantaPP(ox, oy, dir, P) {
+  var k = PPK, x = function (a) { return ox + dir * a; };
+  var pts = [[x(-k.ala), oy], [x(0), oy], [x(0), oy + k.tope], [x(-k.esc), oy + k.tope],
+    [x(-k.esc), oy + k.tope + k.reb], [x(-k.ala), oy + k.tope + k.reb], [x(-k.ala), oy + k.tope + k.reb - k.tic]];
+  return { svg: polyPP(pts, P), xReb: x(-k.esc), y1: oy + k.tope, y2: oy + k.tope + k.reb };
+}
+function generarPuertaPlaca(params, P, logo) {
+  var r = calcularPuertaPlaca(params);
+  r.rotulo = params.rotulo; r.herrajes = params.herrajes || [];
+  var M = PG.m, full = PG.w - 2 * M, g = '', k = PPK;
+  g += cajetin(r, M, M, full, 185, P, logo);
+  g += tsans(M, 340, 'INFORMACIÓN PARA PUERTA PLACA', F.h1, 'start', P, 700, P.accent);
+  g += tsans(M, 395, 'Cantidad ' + r.total + ':  ' + r.cantDer + ' Derecha  ·  ' + r.cantIzq + ' Izquierda', F.h2, 'start', P, 600);
+
+  // ===== 1) PLANTA (corte horizontal): perfiles laterales + ancho entre rebajes =====
+  var py = 640, xL = M + 130 + k.ala, gapW = 860;
+  g += tsans(M, py - 90, 'PLANTA (corte horizontal)', F.h2, 'start', P, 700, P.accent);
+  var pl = perfilPlantaPP(xL, py, 1, P), pr = perfilPlantaPP(xL + gapW, py, -1, P);
+  g += pl.svg + pr.svg;
+  // espesor de rebaje: sobre la cara del perfil izquierdo, cota hacia el vano
+  g += dimV(pl.y1, pl.y2, pl.xReb + 100, String(r.reb), P, pl.xReb);
+  // ancho entre rebajes (debajo, con testigos desde el pie de los perfiles)
+  g += dimH(pl.xReb, pr.xReb, pl.y2 + 90, String(r.W), P, pl.y2 + 8);
+
+  // ===== 2) CORTE VERTICAL: perfil superior + alto hasta N.P.T. + cerradura =====
+  var cx0 = M + 1380, ty = 680, hDraw = 1650, yNP = ty + hDraw;
+  g += tsans(cx0 - 180, 550, 'CORTE VERTICAL', F.h2, 'start', P, 700, P.accent);
+  // perfil superior (mismo perfil girado: rebaje a la izquierda, tope a la derecha)
+  var xr0 = cx0, xr1 = cx0 + k.reb, yReb = ty;   // cara del rebaje: de xr0 a xr1, a la altura ty
+  var ptsS = [[xr0 + k.tic, ty - k.ala + k.esc], [xr0, ty - k.ala + k.esc], [xr0, ty], [xr1, ty], [xr1, ty + k.esc],
+    [xr1 + k.tope, ty + k.esc], [xr1 + k.tope, ty + k.esc - k.ala]];
+  g += polyPP(ptsS, P);
+  // espesor de rebaje (cota horizontal bajo la cara del rebaje)
+  g += dimH(xr0, xr1, ty + 90, String(r.reb), P, ty);
+  // alto: desde la cara del rebaje hasta N.P.T., a la izquierda del perfil
+  var xAlto = xr0 - 110;
+  g += dimV(yReb, yNP, xAlto, String(r.H), P, xr0);
+  // cerradura / manija (altura proporcional al alto)
+  var hC = r.H > 0 ? hDraw * Math.min(1, Math.max(0, r.cerr / r.H)) : 0, yC = yNP - hC;
+  var xC = xr0 + 120, s = 34;
+  g += rect(xC - s / 2, yC - s / 2, s, s, SW.thick, P);
+  g += rect(xC - 7, yC + s / 2 + 22, 14, 34, SW.thin, P);
+  var xCota = xC + 150;
+  g += dimV(yC, yNP, xCota, String(r.cerr), P, xC + s / 2);
+  g += tsans(xC, yC - s / 2 - 16, 'Cerradura', F.ty, 'middle', P, 600, P.muted || P.text);
+  // nivel de piso
+  g += nivelPiso(xAlto - 20, xCota + 20, yNP, P, 'right');
+
+  // ===== 3) accesorios (solo si se cargaron) =====
+  g += bloqueAccesorios(r, M, yNP + 160, P, full);
+  return [pagina(g, P, 'Croquis fuera de escala. Cotas en mm. Ancho y alto entre caras de rebaje del marco; cerradura medida desde N.P.T. Imprimir en A4.')];
+}
+
 /* --- REGISTRO DE TIPOS DE PLANO (cada uno: campos + motor + dibujo) --- */
 var TIPOS = [
   {
@@ -1336,6 +1405,19 @@ var TIPOS = [
     generar: function (p, P, logo) { return generarCALF(p, P, logo); }
   },
   {
+    id: 'puerta-placa', nombre: 'Información para puerta placa',
+    campos: [
+      { id: 'W', label: 'Ancho entre rebajes (mm)', type: 'number', value: 940, step: 1, min: 300, max: 2000, help: 'Cota horizontal de la planta, entre caras de rebaje del marco.' },
+      { id: 'H', label: 'Alto hasta N.P.T. (mm)', type: 'number', value: 2070, step: 1, min: 500, max: 3000, help: 'Desde el rebaje del perfil superior hasta el nivel de piso terminado.' },
+      { id: 'rebaje', label: 'Rebaje del perfil (mm)', type: 'number', value: 46, step: 1, min: 10, max: 120, help: 'Cota marcada sobre el perfil del marco (en el croquis, 46).' },
+      { id: 'cerradura', label: 'Altura de cerradura (mm)', type: 'number', value: 1020, step: 10, min: 300, max: 2000, help: 'Desde N.P.T. a la manija / cerradura.' },
+      { id: 'cantDer', label: 'Cant. mano derecha', type: 'number', value: 4, step: 1, min: 0, max: 999 },
+      { id: 'cantIzq', label: 'Cant. mano izquierda', type: 'number', value: 7, step: 1, min: 0, max: 999 }
+    ],
+    calcular: function (p) { return calcularPuertaPlaca(p); },
+    generar: function (p, P, logo) { return generarPuertaPlaca(p, P, logo); }
+  },
+  {
     id: 'plegado-libre', nombre: 'Plegado libre (creador)',
     listo: function (p) { return (p.tramos || []).filter(function (t) { return +t.largo > 0; }).length >= 2; },
     campos: [
@@ -1370,4 +1452,4 @@ var TIPOS = [
   }
 ];
 
-if (typeof module !== 'undefined') module.exports = { generarPaginas: generarPaginas, generarMarco: generarMarco, generarGabinete: generarGabinete, generarCamara: generarCamara, generarPluvial: generarPluvial, generarCALF: generarCALF, TIPOS: TIPOS, PG: PG };
+if (typeof module !== 'undefined') module.exports = { generarPaginas: generarPaginas, generarMarco: generarMarco, generarGabinete: generarGabinete, generarCamara: generarCamara, generarPluvial: generarPluvial, generarCALF: generarCALF, generarPuertaPlaca: generarPuertaPlaca, TIPOS: TIPOS, PG: PG };
