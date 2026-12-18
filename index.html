@@ -1124,6 +1124,10 @@ function seccion(segs, turns, h0, cx, cy, box, P, opts) {
   var MARG = 78;
   var k = opts.k != null ? opts.k : Math.min((box.w - 2 * MARG) / bw, (box.h - 2 * MARG) / bh);
   var bx = cx - (bw * k) / 2 - minX * k, by = cy - (bh * k) / 2 - minY * k;
+  if (opts.centroBase) {   // conjunto de la bandeja: el punto medio de la base (tramo más largo) cae en (cx, cy)
+    var bI = 0; for (var u = 1; u < segs.length; u++) if (segs[u] > segs[bI]) bI = u;
+    bx = cx - (pts[bI].x + pts[bI + 1].x) / 2 * k; by = cy - (pts[bI].y + pts[bI + 1].y) / 2 * k;
+  }
   var S = pts.map(function (p) { return { x: p.x * k + bx, y: p.y * k + by }; });
   var g = '<path d="' + S.map(function (p, i) { return (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1); }).join(' ') +
     '" fill="none" stroke="' + P.line + '" stroke-width="' + SW.thick + '" stroke-linejoin="round" stroke-linecap="round"/>';
@@ -1621,9 +1625,22 @@ function generarBandeja(params, P, logo) {
   r.rotulo = params.rotulo; r.herrajes = params.herrajes || [];
   var M = PG.m, full = PG.w - 2 * M, g = '';
   g += cajetin(r, M, M, full, 185, P, logo);
+  // Orienta cada sección para que su BASE (tramo más largo) quede vertical, sin importar cuántos
+  // tramos haya antes de la base ni cómo se doblen. El largo se dibuja así (vertical) y el ancho
+  // se gira −90° (horizontal): las dos bases quedan siempre perpendiculares y se cruzan en el centro.
+  // 'abajo' espeja los giros (solapas del otro lado); no cambia el desarrollo.
   function orient(sec, sentido) {
-    if (sentido === 'abajo') return { turns: sec.turns.map(function (t) { return t === 'L' ? 'R' : 'L'; }), h0: [0, 1], angs: sec.angs };
-    return { turns: sec.turns, h0: sec.h0, angs: sec.angs };
+    var turns = sentido === 'abajo' ? sec.turns.map(function (t) { return t === 'L' ? 'R' : 'L'; }) : sec.turns;
+    var h0 = [0, -1];
+    if (sec.segs.length >= 2) {
+      var pts = turtlePts(sec.segs.map(function (s) { return visSeccion(s, true); }), turns, h0, sec.angs);
+      var bI = 0; for (var i = 1; i < sec.segs.length; i++) if (sec.segs[i] > sec.segs[bI]) bI = i;
+      var dx = pts[bI + 1].x - pts[bI].x, dy = pts[bI + 1].y - pts[bI].y;
+      var th = Math.atan2(-1, 0) - Math.atan2(dy, dx), c = Math.cos(th), s = Math.sin(th);
+      var rd = function (v) { var r = Math.round(v); return Math.abs(v - r) < 1e-9 ? r : v; };
+      h0 = [rd(h0[0] * c - h0[1] * s), rd(h0[0] * s + h0[1] * c)];
+    }
+    return { turns: turns, h0: h0, angs: sec.angs };
   }
   // Despiece anclado al pie; el conjunto se estira para llenar el resto de la hoja.
   var despH = despieceTabla(r, M, 0, P, full, 40).h;
@@ -1643,15 +1660,18 @@ function generarBandeja(params, P, logo) {
     // escala compartida y proporcional: ambas secciones al mismo k, para que el tamaño dé idea del largo real
     function fitK(segs, turns, h0, bx, angs) {
       var p = turtlePts(segs.map(function (s) { return visSeccion(s, true); }), turns, h0, angs);
-      var xs = p.map(function (q) { return q.x; }), ys = p.map(function (q) { return q.y; });
-      var w = (Math.max.apply(null, xs) - Math.min.apply(null, xs)) || 1, hh = (Math.max.apply(null, ys) - Math.min.apply(null, ys)) || 1;
+      // extensión medida desde el punto medio de la base (que va al centro del recuadro)
+      var bI = 0; for (var i = 1; i < segs.length; i++) if (segs[i] > segs[bI]) bI = i;
+      var mx = (p[bI].x + p[bI + 1].x) / 2, my = (p[bI].y + p[bI + 1].y) / 2;
+      var w = 2 * Math.max.apply(null, p.map(function (q) { return Math.abs(q.x - mx); })) || 1;
+      var hh = 2 * Math.max.apply(null, p.map(function (q) { return Math.abs(q.y - my); })) || 1;
       return Math.min((bx.w - 156) / w, (bx.h - 156) / hh);
     }
     var kShared = Math.min(fitK(r.secLargo.segs, oB.turns, oB.h0, box, oB.angs), fitK(r.secAncho.segs, oA.turns, oA.h0, { w: box.h, h: box.w }, oA.angs));
     var boL = {}, boA = {};
-    g += seccion(r.secLargo.segs, oB.turns, oB.h0, cx, cy, box, P, { prop: true, k: kShared, angs: oB.angs, skipBase: true, baseOut: boL });         // largo (vertical)
+    g += seccion(r.secLargo.segs, oB.turns, oB.h0, cx, cy, box, P, { prop: true, k: kShared, angs: oB.angs, skipBase: true, baseOut: boL, centroBase: true });         // largo (vertical)
     g += '<g transform="rotate(-90 ' + cx + ' ' + cy + ')">' +
-      seccion(r.secAncho.segs, oA.turns, oA.h0, cx, cy, { w: box.h, h: box.w }, P, { prop: true, k: kShared, angs: oA.angs, txtRot: 90, skipBase: true, baseOut: boA }) + '</g>';   // ancho girado 90° (horizontal); txtRot compensa la rotación en las cotas
+      seccion(r.secAncho.segs, oA.turns, oA.h0, cx, cy, { w: box.h, h: box.w }, P, { prop: true, k: kShared, angs: oA.angs, txtRot: 90, skipBase: true, baseOut: boA, centroBase: true }) + '</g>';   // ancho girado 90° (horizontal); txtRot compensa la rotación en las cotas
     // cotas de base a mano, respecto de la posición REAL de cada línea (no de cx/cy, que es el centro del bbox)
     var baseLar = Math.max.apply(null, r.secLargo.segs), baseAnc = Math.max.apply(null, r.secAncho.segs);
     var Xl = (boL.x != null ? boL.x : cx);               // x de la línea vertical (largo)
