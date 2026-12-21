@@ -2308,7 +2308,8 @@ function generarPuertaPlaca(params, P, logo) {
   g += dimV(yC, yNP, xCota, String(r.cerr), P, xC + s / 2);
   g += tsans(xC, yC - s / 2 - 16, 'Cerradura', F.ty, 'middle', P, 600, P.muted || P.text);
   // nivel de piso
-  g += nivelPiso(xAlto - 20, xCota + 20, yNP, P, 'right');
+  g += nivelPiso(xAlto - 20, xCota + 20, yNP, P, 'none');
+  g += tsans(xCota + 20 + 46 + 10, yNP + 11, 'N.P.T.', F.h2, 'start', P, 700, P.accent);   // rótulo de piso grande (legible)
 
   // ===== 3) accesorios (solo si se cargaron) =====
   g += bloqueAccesorios(r, M, yNP + 160, P, full);
