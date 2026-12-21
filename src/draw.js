@@ -1259,7 +1259,7 @@ function generarPuertaPlaca(params, P, logo) {
   g += tsans(M, 395, 'Cantidad ' + r.total + ':  ' + r.cantDer + ' Derecha  ·  ' + r.cantIzq + ' Izquierda', F.h2, 'start', P, 600);
 
   // ===== 1) PLANTA (corte horizontal): perfiles laterales + ancho entre rebajes =====
-  var py = 640, xL = M + 130 + k.ala, gapW = 860;
+  var py = 640, xL = M + 130 + k.ala, gapW = 700;
   g += tsans(M, py - 90, 'PLANTA (corte horizontal)', F.h2, 'start', P, 700, P.accent);
   var pl = perfilPlantaPP(xL, py, 1, P), pr = perfilPlantaPP(xL + gapW, py, -1, P);
   g += pl.svg + pr.svg;
@@ -1269,7 +1269,7 @@ function generarPuertaPlaca(params, P, logo) {
   g += dimH(pl.xReb, pr.xReb, pl.y2 + 90, String(r.W), P, pl.y2 + 8);
 
   // ===== 2) CORTE VERTICAL: perfil superior + alto hasta N.P.T. + cerradura =====
-  var cx0 = M + 1380, ty = 680, hDraw = 1650, yNP = ty + hDraw;
+  var cx0 = M + 1500, ty = 680, hDraw = 1650, yNP = ty + hDraw;
   g += tsans(cx0 - 180, 550, 'CORTE VERTICAL', F.h2, 'start', P, 700, P.accent);
   // perfil superior (mismo perfil girado: rebaje a la izquierda, tope a la derecha)
   var xr0 = cx0, xr1 = cx0 + k.reb, yReb = ty;   // cara del rebaje: de xr0 a xr1, a la altura ty
